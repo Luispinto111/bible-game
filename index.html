@@ -31,21 +31,6 @@
     <span id="toast-text">Updated</span>
   </div>
 
-  <!-- Floating Scene Controls (safe-area aware) -->
-  <div class="scene-controls fixed left-4 z-30 flex items-center gap-1.5">
-    <button id="btn-next-scene" type="button" class="glass-bar px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 cursor-pointer" title="Switch to another random nature backdrop">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary);" aria-hidden="true">
-        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
-      </svg>
-      <span id="scene-caption" class="text-[var(--foreground)]">Sunrise Clouds</span>
-      <span class="text-[var(--muted-foreground)] hidden sm:inline">↻</span>
-    </button>
-    <button id="btn-auto-scene" type="button" class="glass-bar px-2.5 py-1.5 rounded-full text-xs font-medium cursor-pointer flex items-center gap-1.5" title="Auto-rotate nature pictures on every card">
-      <span id="auto-scene-dot" class="w-2 h-2 rounded-full" style="background: var(--success);"></span>
-      <span class="hidden sm:inline text-[var(--muted-foreground)]">Auto</span>
-    </button>
-  </div>
-
   <!-- App Shell (safe-area aware for iPhone Dynamic Island & Home Indicator) -->
   <div class="app-shell max-w-3xl mx-auto px-4 sm:px-6">
 
@@ -337,6 +322,21 @@
         <div id="sum-review-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </section>
     </main>
+
+    <!-- Non-overlapping Nature Scene Footer -->
+    <footer class="mt-5 flex items-center justify-center gap-2">
+      <button id="btn-next-scene" type="button" class="glass-bar px-3.5 py-2 rounded-full text-xs font-medium flex items-center gap-2 cursor-pointer" title="Switch to another random nature backdrop">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary);" aria-hidden="true">
+          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+        </svg>
+        <span id="scene-caption" class="text-[var(--foreground)]">Sunrise Clouds</span>
+        <span class="text-[var(--muted-foreground)]">↻</span>
+      </button>
+      <button id="btn-auto-scene" type="button" class="glass-bar px-3 py-2 rounded-full text-xs font-medium cursor-pointer flex items-center gap-1.5" title="Auto-rotate nature pictures on every card">
+        <span id="auto-scene-dot" class="w-2 h-2 rounded-full" style="background: var(--success);"></span>
+        <span class="text-[var(--muted-foreground)]">Auto</span>
+      </button>
+    </footer>
   </div>
 
   <!-- MODAL: MY CUSTOM CARDS -->
