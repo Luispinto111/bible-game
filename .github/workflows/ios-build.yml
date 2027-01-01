@@ -1,4 +1,4 @@
-name: Build iOS App (macOS)
+name: Build iOS App (macOS - Swift PM)
 
 on:
   workflow_dispatch:
@@ -24,18 +24,14 @@ jobs:
       - name: Build web assets
         run: npm run build
 
-      - name: Sync Capacitor iOS project
+      - name: Sync Capacitor iOS project (Swift PM)
         run: npx cap sync ios
 
-      - name: Install CocoaPods dependencies
-        working-directory: ios/App
-        run: pod install
-
-      - name: Build unsigned iOS Simulator Archive (smoke check)
+      - name: Build unsigned iOS Simulator app (smoke check)
         working-directory: ios/App
         run: |
           xcodebuild \
-            -workspace App.xcworkspace \
+            -project App.xcodeproj \
             -scheme App \
             -configuration Release \
             -sdk iphonesimulator \
