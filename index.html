@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Bible game! — Shuffle Cards &amp; True/False</title>
+  <meta name="description" content="Bible game! — Play solo Bible shuffle cards and True or False trivia over serene clouds and random nature pictures." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Bible game!" />
+  <meta name="theme-color" content="#dceaf7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#101c2d" media="(prefers-color-scheme: dark)" />
+</head>
+<body class="antialiased">
+  <!-- Full-bleed Clouds & Nature Backdrop -->
+  <div class="nature-backdrop-stage" aria-hidden="true">
+    <div id="bg-layer-a" class="nature-layer"></div>
+    <div id="bg-layer-b" class="nature-layer"></div>
+    <div class="cloud-wisp cloud-wisp-1"></div>
+    <div class="cloud-wisp cloud-wisp-2"></div>
+    <div class="nature-scrim"></div>
+  </div>
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Toast -->
+  <div id="toast" class="toast-pill fixed left-1/2 -translate-x-1/2 z-[70] pointer-events-none opacity-0 transition-all duration-200 px-4 py-2 rounded-full text-xs font-medium shadow-lg card-surface flex items-center gap-2">
+    <span id="toast-dot" class="w-2 h-2 rounded-full" style="background: var(--success);"></span>
+    <span id="toast-text">Updated</span>
+  </div>
+
+  <!-- Floating Scene Controls (safe-area aware) -->
+  <div class="scene-controls fixed left-4 z-30 flex items-center gap-1.5">
+    <button id="btn-next-scene" type="button" class="glass-bar px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 cursor-pointer" title="Switch to another random nature backdrop">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary);" aria-hidden="true">
+        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+      </svg>
+      <span id="scene-caption" class="text-[var(--foreground)]">Sunrise Clouds</span>
+      <span class="text-[var(--muted-foreground)] hidden sm:inline">↻</span>
+    </button>
+    <button id="btn-auto-scene" type="button" class="glass-bar px-2.5 py-1.5 rounded-full text-xs font-medium cursor-pointer flex items-center gap-1.5" title="Auto-rotate nature pictures on every card">
+      <span id="auto-scene-dot" class="w-2 h-2 rounded-full" style="background: var(--success);"></span>
+      <span class="hidden sm:inline text-[var(--muted-foreground)]">Auto</span>
+    </button>
+  </div>
+
+  <!-- App Shell (safe-area aware for iPhone Dynamic Island & Home Indicator) -->
+  <div class="app-shell max-w-3xl mx-auto px-4 sm:px-6">
+
+    <!-- Floating Header -->
+    <header class="glass-bar rounded-2xl flex items-center justify-between gap-2 px-3.5 sm:px-5 py-3 mb-4 sm:mb-5">
+      <button id="btn-home" type="button" class="flex items-center gap-2.5 text-left group cursor-pointer focus:outline-none">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0" style="background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary);">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17.5 16H7a4.5 4.5 0 0 1-.8-8.92A6 6 0 0 1 17.7 8.5 3.8 3.8 0 0 1 17.5 16Z"/>
+            <path d="M4 19.5c2.2-1 5.5-1 8 .5 2.5-1.5 5.8-1.5 8-.5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="font-serif-display text-lg sm:text-xl font-bold leading-tight text-[var(--foreground)]">Bible game!</div>
+          <div class="text-xs text-[var(--muted-foreground)] leading-tight hidden sm:block">Solo Shuffle Cards &amp; True / False</div>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-1 sm:gap-1.5">
+        <button id="btn-open-filters" type="button" class="btn-ghost px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer" title="Filter topics & difficulty">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/>
+          </svg>
+          <span class="hidden sm:inline">Topics</span>
+        </button>
+
+        <button id="btn-open-custom" type="button" class="btn-ghost px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer" title="Add your own cards">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span class="hidden sm:inline">My Cards</span>
+          <span id="custom-count-badge" class="hidden px-1.5 py-0.5 rounded-full text-xs tabular-nums" style="background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary);">0</span>
+        </button>
+
+        <button id="btn-sound" type="button" class="btn-ghost p-2 rounded-lg cursor-pointer" aria-label="Toggle sound effects" title="Toggle sound effects">
+          <svg id="icon-sound-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="icon-sound-off" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Solo Mode Tabs + Stats -->
+    <div class="space-y-3 mb-5">
+      <div class="glass-bar rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Game Modes">
+        <button type="button" data-mode="shuffle" class="mode-tab active flex-1 whitespace-nowrap px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-center gap-1.5">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          Shuffle
+        </button>
+        <button type="button" data-mode="tf" class="mode-tab flex-1 whitespace-nowrap px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-center gap-1.5">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          True / False
+        </button>
+        <button type="button" data-mode="mix" class="mode-tab flex-1 whitespace-nowrap px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-center gap-1.5">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          All Styles
+        </button>
+        <button type="button" data-mode="saved" class="mode-tab flex-1 whitespace-nowrap px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-center gap-1.5">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <span>Saved</span>
+          <span id="saved-count-badge" class="hidden text-xs tabular-nums opacity-85">(0)</span>
+        </button>
+      </div>
+
+      <!-- Compact Personal Stats Bar -->
+      <div class="glass-bar rounded-2xl px-4 py-2.5 grid grid-cols-4 gap-2 text-center">
+        <div>
+          <div id="stat-score" class="font-serif-display text-lg sm:text-xl font-bold tabular-nums text-[var(--foreground)]">0</div>
+          <div class="text-xs text-[var(--muted-foreground)]">Score</div>
+        </div>
+        <div>
+          <div id="stat-streak" class="font-serif-display text-lg sm:text-xl font-bold tabular-nums" style="color: var(--primary);">0</div>
+          <div class="text-xs text-[var(--muted-foreground)]">Streak</div>
+        </div>
+        <div>
+          <div id="stat-best" class="font-serif-display text-lg sm:text-xl font-bold tabular-nums" style="color: var(--warning);">0</div>
+          <div class="text-xs text-[var(--muted-foreground)]">Best</div>
+        </div>
+        <div>
+          <div id="stat-accuracy" class="font-serif-display text-lg sm:text-xl font-bold tabular-nums" style="color: var(--success);">—</div>
+          <div class="text-xs text-[var(--muted-foreground)]">Accuracy</div>
+        </div>
+      </div>
+
+      <!-- Collapsible Filters Drawer -->
+      <div id="filters-drawer" class="hidden card-surface rounded-2xl p-4 sm:p-5 space-y-4 animate-in">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Topics</span>
+            <button id="btn-all-topics" type="button" class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--link);">Select All</button>
+          </div>
+          <div id="filter-topics" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--border)]">
+          <div class="space-y-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] block">Difficulty</span>
+            <div id="filter-diff" class="flex flex-wrap gap-1.5">
+              <button type="button" data-value="all" class="chip active px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer">All</button>
+              <button type="button" data-value="easy" class="chip px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer">Easy</button>
+              <button type="button" data-value="medium" class="chip px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer">Medium</button>
+              <button type="button" data-value="hard" class="chip px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer">Hard</button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] block">Card Mix</span>
+            <div id="filter-style" class="flex flex-wrap gap-1.5">
+              <button type="button" data-value="tf" class="chip px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer">True / False</button>
+              <button type="button" data-value="mcq" class="chip px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer">Multiple Choice</button>
+              <button type="button" data-value="whoami" class="chip px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer">Who Am I?</button>
+              <button type="button" data-value="all" class="chip active px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer">Mixed</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs">
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="flex items-center gap-2 cursor-pointer text-[var(--foreground)]">
+              <input id="toggle-timer" type="checkbox" class="accent-[var(--primary)]" />
+              <span>15s timer</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-[var(--foreground)]">
+              <input id="toggle-haptics" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Haptics</span>
+            </label>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-reset-stats" type="button" class="btn-ghost px-2.5 py-1 rounded-lg cursor-pointer text-xs">Reset Score</button>
+            <button id="btn-close-filters" type="button" class="btn-primary px-3 py-1 rounded-lg cursor-pointer text-xs font-semibold">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLAY VIEW -->
+    <main id="view-play" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div class="flex items-center gap-2 text-xs">
+          <span id="card-counter" class="glass-bar px-3 py-1 rounded-full font-semibold tabular-nums text-[var(--foreground)]">Card 1 of 202</span>
+          <span id="timer-pill" class="hidden glass-bar px-2.5 py-1 rounded-full font-mono font-semibold tabular-nums">15s</span>
+        </div>
+        <button id="btn-shuffle-deck" type="button" class="btn-secondary px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          Shuffle Deck
+        </button>
+      </div>
+
+      <div id="timer-bar-wrap" class="hidden h-1.5 w-full rounded-full overflow-hidden glass-bar border-0">
+        <div id="timer-bar" class="timer-bar-fill h-full rounded-full" style="background: var(--success); width: 100%;"></div>
+      </div>
+
+      <!-- Stacked Card Deck -->
+      <div id="card-stack" class="card-stack">
+        <div class="card-stack-layer card-stack-layer-2" aria-hidden="true"></div>
+        <div class="card-stack-layer card-stack-layer-1" aria-hidden="true"></div>
+
+        <section id="active-card" class="deck-card-inner card-surface rounded-3xl p-6 sm:p-9 space-y-6 animate-draw">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="c-category" class="px-2.5 py-1 rounded-full text-xs font-medium pill-muted">Old Testament</span>
+              <span id="c-type" class="px-2.5 py-1 rounded-full text-xs font-medium" style="background: color-mix(in srgb, var(--primary) 13%, transparent); color: var(--primary);">True / False</span>
+              <span id="c-diff" class="px-2.5 py-1 rounded-full text-xs font-medium">Easy</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="btn-card-save" type="button" class="btn-ghost p-1.5 rounded-lg cursor-pointer" aria-label="Save card to bookmarks" title="Save card">
+                <svg id="icon-bookmark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              </button>
+              <button id="btn-card-copy" type="button" class="btn-ghost p-1.5 rounded-lg cursor-pointer" aria-label="Copy card" title="Copy card to share">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-4 min-h-[110px] flex flex-col justify-center">
+            <h1 id="c-prompt" class="font-serif-display text-2xl sm:text-3xl font-bold leading-snug text-center text-[var(--foreground)]"></h1>
+
+            <div id="c-clues-wrap" class="hidden space-y-2 max-w-xl mx-auto w-full">
+              <ul id="c-clues-list" class="space-y-2 text-sm text-[var(--foreground)]"></ul>
+              <div class="text-center">
+                <button id="btn-next-clue" type="button" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer">
+                  Reveal Next Clue
+                </button>
+              </div>
+            </div>
+
+            <div id="c-hint-box" class="hidden max-w-lg mx-auto text-xs sm:text-sm px-3.5 py-2 rounded-xl text-center" style="background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--foreground);"></div>
+          </div>
+
+          <div id="c-answers" class="space-y-3"></div>
+
+          <div id="c-feedback" class="hidden rounded-2xl p-4 sm:p-5 space-y-2 border">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="c-feedback-title" class="text-sm font-bold"></span>
+              <span id="c-scripture" class="text-xs font-semibold px-2.5 py-1 rounded-full" style="background: color-mix(in srgb, var(--foreground) 10%, transparent);"></span>
+            </div>
+            <p id="c-explanation" class="text-xs sm:text-sm text-[var(--foreground)] opacity-85 leading-relaxed"></p>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[var(--border)]">
+            <div class="flex items-center gap-1.5">
+              <button id="btn-hint" type="button" class="btn-secondary px-3 py-2 rounded-xl text-xs font-medium cursor-pointer">Hint</button>
+              <button id="btn-flip" type="button" class="btn-ghost px-3 py-2 rounded-xl text-xs font-medium cursor-pointer">Flip Answer</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-finish-session" type="button" class="btn-ghost px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer hidden sm:inline-block">Home</button>
+              <button id="btn-next-card" type="button" class="btn-primary px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer flex items-center gap-1.5">
+                <span>Next Card</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 px-1">
+        <button id="btn-prev-card" type="button" class="btn-secondary px-4 py-2 rounded-xl text-xs font-medium cursor-pointer">← Previous</button>
+        <span class="text-xs text-[var(--foreground)] opacity-75 hidden sm:inline glass-bar px-3 py-1 rounded-full">
+          Swipe or press <kbd class="font-mono font-semibold">T</kbd> / <kbd class="font-mono font-semibold">F</kbd> · <kbd class="font-mono font-semibold">S</kbd> Shuffle
+        </span>
+        <button id="btn-summary-mobile" type="button" class="btn-secondary px-4 py-2 rounded-xl text-xs font-medium cursor-pointer sm:hidden">Home</button>
+        <button id="btn-draw-random" type="button" class="glass-bar px-4 py-2 rounded-xl text-xs font-medium cursor-pointer hidden sm:inline-flex items-center gap-1.5">
+          Random Card
+        </button>
+      </div>
+    </main>
+
+    <!-- SUMMARY / HOME VIEW -->
+    <main id="view-summary" class="hidden space-y-5 animate-in">
+      <section class="card-surface rounded-3xl p-6 sm:p-8 text-center space-y-3">
+        <div class="text-xs font-semibold uppercase tracking-widest" style="color: var(--primary);">Home</div>
+        <h2 id="sum-headline" class="font-serif-display text-3xl sm:text-4xl font-bold text-[var(--foreground)]">Keep Going!</h2>
+        <p id="sum-subtitle" class="text-sm text-[var(--muted-foreground)]"></p>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
+          <div class="subtle-surface rounded-2xl p-3.5">
+            <div id="sum-score" class="font-serif-display text-2xl font-bold tabular-nums">0</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Total Points</div>
+          </div>
+          <div class="subtle-surface rounded-2xl p-3.5">
+            <div id="sum-correct" class="font-serif-display text-2xl font-bold tabular-nums" style="color: var(--success);">0</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Correct</div>
+          </div>
+          <div class="subtle-surface rounded-2xl p-3.5">
+            <div id="sum-best" class="font-serif-display text-2xl font-bold tabular-nums" style="color: var(--warning);">0</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Best Streak</div>
+          </div>
+          <div class="subtle-surface rounded-2xl p-3.5">
+            <div id="sum-acc" class="font-serif-display text-2xl font-bold tabular-nums" style="color: var(--primary);">0%</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Accuracy</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-3">
+          <button id="btn-sum-reshuffle" type="button" class="btn-primary px-6 py-2.5 rounded-xl text-sm font-semibold cursor-pointer">Shuffle &amp; Play Again</button>
+          <button id="btn-sum-continue" type="button" class="btn-secondary px-5 py-2.5 rounded-xl text-sm font-medium cursor-pointer">Back to Cards</button>
+        </div>
+      </section>
+
+      <section id="sum-review-wrap" class="space-y-3">
+        <div class="glass-bar rounded-xl px-4 py-2.5 flex items-center justify-between text-xs">
+          <span class="font-semibold text-[var(--foreground)]">Cards You Played</span>
+          <span id="sum-review-count" class="text-[var(--muted-foreground)] tabular-nums"></span>
+        </div>
+        <div id="sum-review-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: MY CUSTOM CARDS -->
+  <div id="modal-custom" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="card-surface rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+        <div>
+          <h2 class="font-serif-display text-xl font-bold text-[var(--foreground)]">My Custom Cards</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Create your own True/False or quiz cards. Stored offline on this device.</p>
+        </div>
+        <button id="custom-close" type="button" class="btn-ghost p-1.5 rounded-lg cursor-pointer" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="custom-form" class="space-y-3.5 subtle-surface rounded-2xl p-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <select id="cf-type" class="btn-secondary rounded-lg px-2.5 py-2 text-xs">
+            <option value="tf" selected>True / False</option>
+            <option value="mcq">Multiple Choice</option>
+          </select>
+          <select id="cf-cat" class="btn-secondary rounded-lg px-2.5 py-2 text-xs">
+            <option value="old_testament">Old Testament</option>
+            <option value="gospels">Gospels &amp; Jesus</option>
+            <option value="new_testament">Acts &amp; Epistles</option>
+            <option value="people">People &amp; Prophets</option>
+            <option value="parables">Parables &amp; Teachings</option>
+            <option value="wisdom">Psalms &amp; Proverbs</option>
+          </select>
+          <select id="cf-diff" class="btn-secondary rounded-lg px-2.5 py-2 text-xs">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+
+        <textarea id="cf-prompt" required rows="2" placeholder="Write a True/False statement or question..." class="w-full rounded-lg px-3 py-2 text-sm bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]"></textarea>
+
+        <div id="cf-tf-wrap" class="flex items-center gap-4 text-xs">
+          <span class="text-[var(--muted-foreground)] font-medium">Correct Answer:</span>
+          <label class="flex items-center gap-1.5 cursor-pointer font-semibold"><input type="radio" name="cf-tf-ans" value="0" checked class="accent-[var(--success)]" /> True</label>
+          <label class="flex items-center gap-1.5 cursor-pointer font-semibold"><input type="radio" name="cf-tf-ans" value="1" class="accent-[var(--error)]" /> False</label>
+        </div>
+
+        <div id="cf-mcq-wrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="cf-opt-0" type="text" placeholder="Option A (Correct answer)" class="rounded-lg px-3 py-2 text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+          <input id="cf-opt-1" type="text" placeholder="Option B" class="rounded-lg px-3 py-2 text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+          <input id="cf-opt-2" type="text" placeholder="Option C" class="rounded-lg px-3 py-2 text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+          <input id="cf-opt-3" type="text" placeholder="Option D" class="rounded-lg px-3 py-2 text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="cf-scripture" type="text" required placeholder="Verse reference (e.g. Psalm 23:1)" class="rounded-lg px-3 py-2 text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+          <input id="cf-explanation" type="text" placeholder="Short explanation (optional)" class="rounded-lg px-3 py-2 text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+        </div>
+
+        <div class="flex justify-end">
+          <button type="submit" class="btn-primary px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer">Add Card</button>
+        </div>
+      </form>
+
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="custom-list-title" class="text-xs font-semibold text-[var(--muted-foreground)]">Saved custom cards (0)</span>
+          <div class="flex items-center gap-2">
+            <button id="btn-export-custom" type="button" class="btn-ghost px-2.5 py-1 rounded-md text-xs cursor-pointer">Export JSON</button>
+            <label class="btn-ghost px-2.5 py-1 rounded-md text-xs cursor-pointer">
+              Import JSON
+              <input id="input-import-custom" type="file" accept="application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+        <div id="custom-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

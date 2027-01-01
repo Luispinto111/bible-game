@@ -1,0 +1,25 @@
+{
+  "appId": "com.biblegame.shuffle",
+  "appName": "Bible game!",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#dceaf7",
+    "preferredContentMode": "mobile",
+    "scheme": "BibleGame"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "launchAutoHide": true,
+      "backgroundColor": "#dceaf7",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": false
+    },
+    "StatusBar": {
+      "style": "LIGHT",
+      "overlaysWebView": true
+    }
+  }
+}

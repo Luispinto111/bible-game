@@ -1,0 +1,423 @@
+@import "tailwindcss";
+
+/* Serene Cloud & Sky Theme Tokens (Light Mode default + automatic iOS Dark Mode) */
+:root {
+  --background: #dceaf7;
+  --card: #f8fbff;
+  --border: rgba(30, 58, 95, 0.14);
+  --foreground: #142235;
+  --muted-foreground: #4c627c;
+  --placeholder: #7a90a8;
+  --primary: #1f6bb8;
+  --primary-foreground: #ffffff;
+  --secondary: rgba(255, 255, 255, 0.82);
+  --secondary-foreground: #142235;
+  --link: #1d64ad;
+  --success: #168053;
+  --warning: #b87314;
+  --error: #c23934;
+  --chart-1: #2563eb;
+  --chart-2: #0d9488;
+  --chart-3: #d97706;
+  --chart-4: #16a34a;
+  --chart-5: #dc2626;
+  --chart-6: #6366f1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0d1929;
+    --card: #122236;
+    --border: rgba(190, 215, 245, 0.16);
+    --foreground: #f2f7fd;
+    --muted-foreground: #aac0d9;
+    --placeholder: #6e87a4;
+    --primary: #63aef8;
+    --primary-foreground: #091728;
+    --secondary: rgba(22, 39, 60, 0.86);
+    --secondary-foreground: #f2f7fd;
+    --link: #7bc0ff;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --error: #f87171;
+    --chart-1: #60a5fa;
+    --chart-2: #2dd4bf;
+    --chart-3: #fbbf24;
+    --chart-4: #4ade80;
+    --chart-5: #f87171;
+    --chart-6: #a5b4fc;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+  min-height: 100dvh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Safe-area padding for iPhone Dynamic Island / Notch / Home Indicator */
+.app-shell {
+  position: relative;
+  z-index: 10;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+.scene-controls {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  left: max(14px, env(safe-area-inset-left, 0px));
+}
+
+.toast-pill {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 60px);
+}
+
+/* Full-bleed Nature & Cloud Backdrop Stage */
+.nature-backdrop-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.nature-layer {
+  position: absolute;
+  inset: -3%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 1.1s ease-in-out;
+  will-change: opacity, transform;
+  animation: gentleSkyDrift 42s ease-in-out infinite alternate;
+}
+
+.nature-layer.visible {
+  opacity: 1;
+}
+
+@keyframes gentleSkyDrift {
+  0%   { transform: scale(1.01) translate3d(0%, 0%, 0); }
+  50%  { transform: scale(1.055) translate3d(-1.1%, -0.6%, 0); }
+  100% { transform: scale(1.03) translate3d(1.0%, 0.5%, 0); }
+}
+
+.nature-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--background) 32%, transparent) 0%,
+      color-mix(in srgb, var(--background) 18%, transparent) 45%,
+      color-mix(in srgb, var(--background) 44%, transparent) 100%);
+}
+
+.cloud-wisp {
+  position: absolute;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.30) 0%, transparent 72%);
+  filter: blur(24px);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.cloud-wisp-1 {
+  width: 48vw;
+  height: 18vh;
+  top: 4%;
+  left: -10%;
+  animation: wispFloatA 55s linear infinite alternate;
+}
+
+.cloud-wisp-2 {
+  width: 42vw;
+  height: 16vh;
+  top: 18%;
+  right: -12%;
+  animation: wispFloatB 68s linear infinite alternate;
+}
+
+@keyframes wispFloatA {
+  from { transform: translateX(0); }
+  to   { transform: translateX(18vw); }
+}
+
+@keyframes wispFloatB {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-16vw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nature-layer, .cloud-wisp, .deck-card-inner.shuffling {
+    animation: none !important;
+  }
+  .nature-layer { inset: 0; }
+}
+
+.font-serif-display {
+  font-family: Georgia, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  letter-spacing: -0.015em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Frosted cloud-glass surfaces */
+.card-surface {
+  background-color: color-mix(in srgb, var(--card) 86%, transparent);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, var(--border));
+  box-shadow: 0 14px 36px -14px rgba(15, 23, 42, 0.24);
+}
+
+.glass-bar {
+  background-color: color-mix(in srgb, var(--card) 80%, transparent);
+  backdrop-filter: blur(20px) saturate(130%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, var(--border));
+  box-shadow: 0 8px 26px -12px rgba(15, 23, 42, 0.18);
+}
+
+.subtle-surface {
+  background-color: color-mix(in srgb, var(--card) 72%, color-mix(in srgb, var(--foreground) 5%, transparent));
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, var(--border));
+}
+
+.pill-muted {
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--muted-foreground);
+}
+
+/* Tactile Stacked Card Deck */
+.card-stack {
+  position: relative;
+  padding-top: 12px;
+  padding-bottom: 10px;
+}
+
+.card-stack-layer {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 0;
+  bottom: 20px;
+  border-radius: 1.5rem;
+  pointer-events: none;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+
+.card-stack-layer-2 {
+  transform: translateY(-4px) rotate(-2.2deg) scale(0.96);
+  background-color: color-mix(in srgb, var(--card) 58%, transparent);
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, var(--border));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 1;
+}
+
+.card-stack-layer-1 {
+  transform: translateY(3px) rotate(1.6deg) scale(0.985);
+  background-color: color-mix(in srgb, var(--card) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--foreground) 11%, var(--border));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  z-index: 2;
+}
+
+.deck-card-inner {
+  position: relative;
+  z-index: 3;
+  transition: transform 0.25s ease, opacity 0.22s ease;
+}
+
+@keyframes shuffleRiffle {
+  0%   { transform: translateX(0) rotate(0deg) scale(1); }
+  20%  { transform: translateX(-28px) rotate(-3.5deg) scale(0.97); opacity: 0.72; }
+  45%  { transform: translateX(26px) rotate(3deg) scale(0.98); opacity: 0.85; }
+  70%  { transform: translateX(-10px) rotate(-1.4deg) scale(0.99); }
+  100% { transform: translateX(0) rotate(0deg) scale(1); opacity: 1; }
+}
+
+.deck-card-inner.shuffling {
+  animation: shuffleRiffle 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-stack.shuffling .card-stack-layer-1 {
+  transform: translateX(-20px) rotate(-4.5deg) scale(0.97);
+}
+.card-stack.shuffling .card-stack-layer-2 {
+  transform: translateX(22px) rotate(4.2deg) scale(0.95);
+}
+
+/* Controls */
+.btn-primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  transition: transform 0.14s ease, opacity 0.14s ease, filter 0.14s ease;
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-secondary {
+  background-color: color-mix(in srgb, var(--card) 82%, transparent);
+  color: var(--secondary-foreground);
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, var(--border));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background-color 0.14s ease, transform 0.14s ease;
+}
+.btn-secondary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--foreground) 10%, var(--card));
+}
+
+.btn-ghost {
+  color: var(--foreground);
+  opacity: 0.82;
+  transition: opacity 0.14s ease, background-color 0.14s ease;
+}
+.btn-ghost:hover {
+  opacity: 1;
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.tf-btn {
+  background-color: color-mix(in srgb, var(--card) 88%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--foreground) 13%, var(--border));
+  color: var(--foreground);
+  transition: transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.tf-btn-true:active:not(:disabled),
+.tf-btn-false:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.tf-btn-true:hover:not(:disabled) {
+  border-color: var(--success);
+  background-color: color-mix(in srgb, var(--success) 13%, var(--card));
+  transform: translateY(-2px);
+}
+.tf-btn-false:hover:not(:disabled) {
+  border-color: var(--error);
+  background-color: color-mix(in srgb, var(--error) 12%, var(--card));
+  transform: translateY(-2px);
+}
+.tf-btn.state-correct {
+  border-color: var(--success);
+  background-color: color-mix(in srgb, var(--success) 20%, var(--card));
+}
+.tf-btn.state-wrong {
+  border-color: var(--error);
+  background-color: color-mix(in srgb, var(--error) 17%, var(--card));
+}
+.tf-btn.state-dimmed {
+  opacity: 0.48;
+}
+
+.option-btn {
+  background-color: color-mix(in srgb, var(--card) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, var(--border));
+  color: var(--foreground);
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+.option-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 10%, var(--card));
+  transform: translateY(-1px);
+}
+.option-btn.state-correct {
+  border-color: var(--success);
+  background-color: color-mix(in srgb, var(--success) 18%, var(--card));
+}
+.option-btn.state-wrong {
+  border-color: var(--error);
+  background-color: color-mix(in srgb, var(--error) 15%, var(--card));
+}
+.option-btn.state-dimmed {
+  opacity: 0.5;
+}
+
+.mode-tab {
+  color: var(--muted-foreground);
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+.mode-tab:hover {
+  color: var(--foreground);
+}
+.mode-tab.active {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
+.chip {
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, var(--border));
+  background-color: color-mix(in srgb, var(--card) 75%, transparent);
+  color: var(--muted-foreground);
+  transition: all 0.14s ease;
+}
+.chip:hover {
+  color: var(--foreground);
+  border-color: color-mix(in srgb, var(--foreground) 26%, var(--border));
+}
+.chip.active {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-in {
+  animation: fadeSlideUp 0.24s ease-out forwards;
+}
+
+@keyframes drawCardIn {
+  from { opacity: 0; transform: translateX(18px) rotate(1.2deg) scale(0.985); }
+  to   { opacity: 1; transform: translateX(0) rotate(0deg) scale(1); }
+}
+.animate-draw {
+  animation: drawCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.modal-backdrop {
+  background-color: rgba(10, 15, 25, 0.52);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.timer-bar-fill {
+  transition: width 0.2s linear, background-color 0.25s ease;
+}
+
+#confetti-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+}
