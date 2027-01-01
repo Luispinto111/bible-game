@@ -4,6 +4,10 @@ import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { BUILTIN_QUESTIONS, CATEGORIES } from "./questions.js";
+import { QUESTIONS_PT } from "./questions-pt.js";
+import { QUESTIONS_ES } from "./questions-es.js";
+import { QUESTIONS_FR } from "./questions-fr.js";
+import { LANGUAGES, UI_STRINGS } from "./i18n.js";
 
 // ==================== LOCAL BUNDLED NATURE & CLOUD SCENES (8) ====================
 const NATURE_SCENES = [
@@ -17,12 +21,17 @@ const NATURE_SCENES = [
   { name: "Rainbow Valley",  src: "./images/rainbow-valley.webp" }
 ];
 
-const CAT_MAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
-const DIFF_LABELS = { easy: "Easy", medium: "Medium", hard: "Hard" };
+const QUESTION_BANKS = {
+  en: BUILTIN_QUESTIONS,
+  pt: QUESTIONS_PT,
+  es: QUESTIONS_ES,
+  fr: QUESTIONS_FR
+};
+
 const DIFF_POINTS = { easy: 10, medium: 15, hard: 20 };
-const TYPE_LABELS = { tf: "True / False", mcq: "Multiple Choice", whoami: "Who Am I?" };
 
 // ==================== STORAGE KEYS ====================
+const STORAGE_LANG = "bible_game_language_v1";
 const STORAGE_CUSTOM = "bible_game_custom_questions_v1";
 const STORAGE_SAVED = "bible_game_saved_ids_v1";
 const STORAGE_BEST = "bible_game_solo_best_streak_v1";
@@ -33,6 +42,7 @@ const STORAGE_AUTO_SCENE = "bible_game_auto_scene_v1";
 
 // ==================== STATE ====================
 const state = {
+  lang: "en",
   mode: "shuffle", // 'shuffle' | 'tf' | 'mix' | 'daily' | 'saved'
   daily: { lastDate: "", streak: 0 },
   selectedTopics: new Set(CATEGORIES.map(c => c.id)),
@@ -64,6 +74,26 @@ const state = {
 };
 
 const $ = id => document.getElementById(id);
+const t = () => UI_STRINGS[state.lang] || UI_STRINGS.en;
+
+function currentBank() {
+  return QUESTION_BANKS[state.lang] || BUILTIN_QUESTIONS;
+}
+
+function allCardsAcrossLanguages() {
+  return [
+    ...BUILTIN_QUESTIONS,
+    ...QUESTIONS_PT,
+    ...QUESTIONS_ES,
+    ...QUESTIONS_FR,
+    ...state.customQuestions
+  ];
+}
+
+function detectDefaultLanguage() {
+  const nav = (navigator.language || "en").slice(0, 2).toLowerCase();
+  return QUESTION_BANKS[nav] ? nav : "en";
+}
 
 // ==================== NATIVE CAPACITOR HELPERS ====================
 const isNative = Capacitor.isNativePlatform();
@@ -96,6 +126,12 @@ function haptic(kind) {
 // ==================== PERSISTENCE ====================
 function loadStorage() {
   try {
+    const savedLang = localStorage.getItem(STORAGE_LANG);
+    state.lang = savedLang && QUESTION_BANKS[savedLang] ? savedLang : detectDefaultLanguage();
+  } catch {
+    state.lang = "en";
+  }
+  try {
     const rawC = localStorage.getItem(STORAGE_CUSTOM) || localStorage.getItem("selah_custom_questions_v1");
     if (rawC) state.customQuestions = JSON.parse(rawC) || [];
   } catch {}
@@ -108,6 +144,10 @@ function loadStorage() {
     if (b) state.bestStreak = Number(b) || 0;
   } catch {}
   try {
+    const d = localStorage.getItem(STORAGE_DAILY);
+    if (d) state.daily = JSON.parse(d) || { lastDate: "", streak: 0 };
+  } catch {}
+  try {
     const s = localStorage.getItem(STORAGE_SOUND);
     if (s !== null) state.soundEnabled = s === "true";
   } catch {}
@@ -116,15 +156,14 @@ function loadStorage() {
     if (h !== null) state.hapticsEnabled = h === "true";
   } catch {}
   try {
-    const d = localStorage.getItem(STORAGE_DAILY);
-    if (d) state.daily = JSON.parse(d) || { lastDate: "", streak: 0 };
-  } catch {}
-  try {
     const a = localStorage.getItem(STORAGE_AUTO_SCENE);
     if (a !== null) state.autoScene = a === "true";
   } catch {}
 }
 
+function saveLang() {
+  try { localStorage.setItem(STORAGE_LANG, state.lang); } catch {}
+}
 function saveCustom() {
   try { localStorage.setItem(STORAGE_CUSTOM, JSON.stringify(state.customQuestions)); } catch {}
   updateCustomBadge();
@@ -160,17 +199,18 @@ function dateKey(offsetDays = 0) {
 }
 
 function getDailyCard() {
+  const bank = currentBank();
   const key = dateKey(0);
   let hash = 0;
   for (let i = 0; i < key.length; i++) {
     hash = ((hash << 5) - hash) + key.charCodeAt(i);
     hash |= 0;
   }
-  const idx = Math.abs(hash) % BUILTIN_QUESTIONS.length;
-  return BUILTIN_QUESTIONS[idx];
+  return bank[Math.abs(hash) % bank.length];
 }
 
 function updateDailyUI() {
+  const str = t();
   const doneToday = state.daily.lastDate === dateKey(0);
   const dot = $("daily-done-dot");
   if (dot) dot.classList.toggle("hidden", !doneToday);
@@ -178,11 +218,7 @@ function updateDailyUI() {
   if (badge) {
     const show = state.mode === "daily" || state.daily.streak > 0;
     badge.classList.toggle("hidden", !show);
-    badge.textContent = doneToday
-      ? `Daily: ${state.daily.streak}d ✓`
-      : state.daily.streak > 0
-        ? `Daily: ${state.daily.streak}d`
-        : "Today's Card";
+    badge.textContent = str.dailyBadge(state.daily.streak, doneToday);
   }
 }
 
@@ -299,7 +335,7 @@ function applyScene(idx, instant = false) {
     });
   }
   state.activeLayer = nextId === "bg-layer-a" ? "a" : "b";
-  $("scene-caption").textContent = scene.name;
+  $("scene-caption").textContent = t().scenes[scene.name] || scene.name;
 }
 
 function switchRandomScene(force = false) {
@@ -327,15 +363,15 @@ function shuffle(arr) {
 
 let toastTimer = null;
 function showToast(msg, colorVar = "var(--success)") {
-  const t = $("toast");
+  const el = $("toast");
   $("toast-text").textContent = msg;
   $("toast-dot").style.backgroundColor = colorVar;
-  t.style.opacity = "1";
-  t.style.transform = "translate(-50%, 0)";
+  el.style.opacity = "1";
+  el.style.transform = "translate(-50%, 0)";
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
-    t.style.opacity = "0";
-    t.style.transform = "translate(-50%, 6px)";
+    el.style.opacity = "0";
+    el.style.transform = "translate(-50%, 6px)";
   }, 2000);
 }
 
@@ -343,6 +379,13 @@ function diffStyle(diff) {
   if (diff === "easy") return "background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success);";
   if (diff === "medium") return "background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning);";
   return "background: color-mix(in srgb, var(--error) 16%, transparent); color: var(--error);";
+}
+
+function diffLabel(diff) {
+  const str = t();
+  if (diff === "easy") return str.diffEasy;
+  if (diff === "medium") return str.diffMedium;
+  return str.diffHard;
 }
 
 function updateSoundIcon() {
@@ -367,7 +410,6 @@ function updateBookmarkIcon(cardId) {
   const isSaved = cardId && state.savedIds.has(cardId);
   icon.setAttribute("fill", isSaved ? "currentColor" : "none");
   $("btn-card-save").style.color = isSaved ? "var(--primary)" : "";
-  $("btn-card-save").title = isSaved ? "Remove from Saved" : "Save card";
 }
 
 function updateStatsUI() {
@@ -377,18 +419,203 @@ function updateStatsUI() {
   $("stat-accuracy").textContent = state.attemptCount > 0 ? `${Math.round((state.correctCount / state.attemptCount) * 100)}%` : "—";
 }
 
-function allCards() {
-  return [...BUILTIN_QUESTIONS, ...state.customQuestions];
+// ==================== LANGUAGE PICKER & LIVE TRANSLATION ====================
+function setText(el, val) {
+  if (el) el.textContent = val;
 }
 
+function applyLanguageUI() {
+  const str = t();
+  const langObj = LANGUAGES.find(l => l.code === state.lang) || LANGUAGES[0];
+  document.documentElement.lang = state.lang;
+
+  // Header
+  setText($("lang-code-label"), langObj.short);
+  setText($("btn-home").querySelector(".font-serif-display"), str.appName);
+  setText($("btn-home").querySelector(".text-xs"), str.appTagline);
+  setText($("btn-open-filters").querySelector("span"), str.topics);
+  setText($("btn-open-custom").querySelector("span"), str.myCards);
+
+  // Mode Tabs
+  const tabMap = { shuffle: str.tabShuffle, tf: str.tabTF, mix: str.tabAll, daily: str.tabDaily, saved: str.tabSaved };
+  document.querySelectorAll("button[data-mode]").forEach(btn => {
+    const mode = btn.dataset.mode;
+    const span = btn.querySelector("span");
+    if (span) span.textContent = tabMap[mode];
+    else {
+      // Preserve svg icon, replace trailing text node
+      const svg = btn.querySelector("svg");
+      btn.textContent = "";
+      if (svg) btn.appendChild(svg);
+      btn.appendChild(document.createTextNode(" " + tabMap[mode]));
+    }
+  });
+
+  // Stats Bar labels
+  const statLabels = [str.statScore, str.statStreak, str.statBest, str.statAccuracy];
+  ["stat-score", "stat-streak", "stat-best", "stat-accuracy"].forEach((id, i) => {
+    const lbl = $(id)?.nextElementSibling;
+    if (lbl) lbl.textContent = statLabels[i];
+  });
+
+  // Filters drawer labels
+  const drawer = $("filters-drawer");
+  if (drawer) {
+    const headers = drawer.querySelectorAll(".uppercase");
+    if (headers[0]) headers[0].textContent = str.topics;
+    if (headers[1]) headers[1].textContent = str.difficulty;
+    if (headers[2]) headers[2].textContent = str.cardMix;
+    setText($("btn-all-topics"), str.selectAll);
+    setText($("btn-reset-stats"), str.resetScore);
+    setText($("btn-close-filters"), str.done);
+    const diffBtns = $("filter-diff").querySelectorAll("button");
+    const dLabels = { all: str.diffAll, easy: str.diffEasy, medium: str.diffMedium, hard: str.diffHard };
+    diffBtns.forEach(b => { b.textContent = dLabels[b.dataset.value]; });
+    const styleBtns = $("filter-style").querySelectorAll("button");
+    const sLabels = { tf: str.types.tf, mcq: str.types.mcq, whoami: str.types.whoami, all: str.mixMixed };
+    styleBtns.forEach(b => { b.textContent = sLabels[b.dataset.value]; });
+    const timerSpan = $("toggle-timer")?.nextElementSibling;
+    const hapticsSpan = $("toggle-haptics")?.nextElementSibling;
+    if (timerSpan) timerSpan.textContent = str.timerLabel;
+    if (hapticsSpan) hapticsSpan.textContent = str.hapticsLabel;
+  }
+
+  // Play controls
+  const shufBtn = $("btn-shuffle-deck");
+  if (shufBtn) {
+    const svg = shufBtn.querySelector("svg");
+    shufBtn.textContent = "";
+    if (svg) shufBtn.appendChild(svg);
+    shufBtn.appendChild(document.createTextNode(" " + str.shuffleDeck));
+  }
+  setText($("btn-hint"), str.hint);
+  setText($("btn-flip"), str.flipAnswer);
+  setText($("btn-finish-session"), str.home);
+  setText($("btn-summary-mobile"), str.home);
+  setText($("btn-next-card").querySelector("span"), str.nextCard);
+  setText($("btn-prev-card"), str.previous);
+  setText($("btn-draw-random"), str.randomCard);
+  setText($("btn-next-clue"), str.revealNextClue);
+
+  // Scene pill
+  if (state.sceneIndex >= 0 && NATURE_SCENES[state.sceneIndex]) {
+    setText($("scene-caption"), str.scenes[NATURE_SCENES[state.sceneIndex].name] || NATURE_SCENES[state.sceneIndex].name);
+  }
+  const autoLbl = $("btn-auto-scene")?.querySelector("span:last-child");
+  if (autoLbl) autoLbl.textContent = str.autoLabel;
+
+  // Summary / Home view
+  const sumSec = $("view-summary");
+  if (sumSec) {
+    setText(sumSec.querySelector(".uppercase"), str.home);
+    const sLbls = [str.summaryPoints, str.summaryCorrect, str.summaryBest, str.summaryAcc];
+    ["sum-score", "sum-correct", "sum-best", "sum-acc"].forEach((id, i) => {
+      const next = $(id)?.nextElementSibling;
+      if (next) next.textContent = sLbls[i];
+    });
+    setText($("btn-sum-reshuffle"), str.summaryReshuffle);
+    setText($("btn-sum-continue"), str.summaryBack);
+    const revHeader = $("sum-review-wrap")?.querySelector(".font-semibold");
+    if (revHeader) revHeader.textContent = str.cardsPlayed;
+  }
+
+  // Custom modal
+  const cm = $("modal-custom");
+  if (cm) {
+    setText(cm.querySelector("h2"), str.customTitle);
+    setText(cm.querySelector("p"), str.customSubtitle);
+    $("cf-prompt").placeholder = str.customPlaceholder;
+    $("cf-scripture").placeholder = str.customRefPlaceholder;
+    $("cf-explanation").placeholder = str.customExpPlaceholder;
+    const cfType = $("cf-type");
+    if (cfType.options.length >= 2) {
+      cfType.options[0].textContent = str.types.tf;
+      cfType.options[1].textContent = str.types.mcq;
+    }
+    const cfCat = $("cf-cat");
+    CATEGORIES.forEach((c, i) => { if (cfCat.options[i]) cfCat.options[i].textContent = str.cats[c.id]; });
+    const cfDiff = $("cf-diff");
+    if (cfDiff.options.length >= 3) {
+      cfDiff.options[0].textContent = str.diffEasy;
+      cfDiff.options[1].textContent = str.diffMedium;
+      cfDiff.options[2].textContent = str.diffHard;
+    }
+    const tfWrap = $("cf-tf-wrap");
+    const spans = tfWrap.querySelectorAll("span");
+    if (spans[0]) spans[0].textContent = str.customCorrectAnswer;
+    const labels = tfWrap.querySelectorAll("label");
+    if (labels[0]) { const inp = labels[0].querySelector("input"); labels[0].textContent = ""; labels[0].appendChild(inp); labels[0].appendChild(document.createTextNode(" " + str.trueLabel)); }
+    if (labels[1]) { const inp = labels[1].querySelector("input"); labels[1].textContent = ""; labels[1].appendChild(inp); labels[1].appendChild(document.createTextNode(" " + str.falseLabel)); }
+    setText(cm.querySelector('button[type="submit"]'), str.customAdd);
+    setText($("btn-export-custom"), str.exportJson);
+    const impLbl = $("input-import-custom")?.parentElement;
+    if (impLbl) {
+      const inp = $("input-import-custom");
+      impLbl.textContent = str.importJson + " ";
+      impLbl.appendChild(inp);
+    }
+  }
+
+  // Language modal header
+  setText($("lang-modal-title"), str.chooseLanguageTitle);
+  setText($("lang-modal-subtitle"), str.chooseLanguageSubtitle);
+
+  updateDailyUI();
+  renderTopicChips();
+}
+
+function renderLanguageModal() {
+  const list = $("lang-options-list");
+  list.innerHTML = LANGUAGES.map(l => {
+    const active = state.lang === l.code;
+    return `
+      <button type="button" data-pick-lang="${l.code}"
+        class="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl text-left cursor-pointer transition-all ${active ? "ring-2 ring-[var(--primary)]" : ""}"
+        style="background: ${active ? "color-mix(in srgb, var(--primary) 11%, var(--card))" : "color-mix(in srgb, var(--card) 72%, color-mix(in srgb, var(--foreground) 4%, transparent))"}; border: 1px solid color-mix(in srgb, var(--foreground) 11%, var(--border));">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="text-2xl shrink-0" aria-hidden="true">${l.flag}</span>
+          <div class="min-w-0">
+            <div class="font-semibold text-sm text-[var(--foreground)]">${escapeHtml(l.nativeName)}</div>
+            <div class="text-xs text-[var(--muted-foreground)]">${escapeHtml(l.subtitle)}</div>
+          </div>
+        </div>
+        ${active
+          ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full" style="background: var(--primary); color: var(--primary-foreground);">✓</span>`
+          : `<span class="text-xs font-semibold pill-muted px-2 py-0.5 rounded-full">${l.short}</span>`
+        }
+      </button>
+    `;
+  }).join("");
+
+  list.querySelectorAll("button[data-pick-lang]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const code = btn.dataset.pickLang;
+      if (code === state.lang) {
+        $("modal-lang").classList.add("hidden");
+        return;
+      }
+      state.lang = code;
+      saveLang();
+      haptic("light");
+      sfx.click();
+      applyLanguageUI();
+      rebuildDeck(true);
+      $("modal-lang").classList.add("hidden");
+      const obj = LANGUAGES.find(l => l.code === code);
+      showToast(t().langChanged(obj ? obj.nativeName : code));
+    });
+  });
+}
+
+// ==================== POOL & DECK ====================
 function buildPool() {
-  const all = allCards();
   if (state.mode === "daily") {
     return [getDailyCard()];
   }
   if (state.mode === "saved") {
-    return all.filter(q => state.savedIds.has(q.id));
+    return allCardsAcrossLanguages().filter(q => state.savedIds.has(q.id));
   }
+  const all = [...currentBank(), ...state.customQuestions];
   return all.filter(q => {
     if (!state.selectedTopics.has(q.cat)) return false;
     if (state.diff !== "all" && q.diff !== state.diff) return false;
@@ -468,7 +695,7 @@ function startTimerIfEnabled() {
     }
     if (state.timerRemaining <= 0) {
       clearTimer();
-      handleAnswer(-1, "Time's up!");
+      handleAnswer(-1, t().timesUp);
     }
   }, 200);
 }
@@ -489,25 +716,25 @@ function showView(view) {
 }
 
 function renderCard(rotateScene = true) {
+  const str = t();
   showView("play");
   clearTimer();
   state.answered = false;
   state.cluesShown = 1;
 
   if (!state.deck.length) {
-    $("card-counter").textContent = "0 cards";
-    $("c-category").textContent = state.mode === "saved" ? "Bookmarks" : "No Match";
-    $("c-type").textContent = state.mode === "saved" ? "Saved" : "Filter";
+    $("card-counter").textContent = str.noCards;
+    $("c-category").textContent = state.mode === "saved" ? str.tabSaved : str.topics;
+    $("c-type").textContent = "—";
     $("c-diff").textContent = "—";
-    $("c-prompt").textContent = state.mode === "saved"
-      ? "No saved cards yet! Tap the bookmark icon on any Bible card to save it here for later."
-      : "No cards match your current filters. Tap Topics above to include more!";
+    $("c-prompt").textContent = state.mode === "saved" ? str.savedEmpty : str.filterEmpty;
     $("c-answers").innerHTML = "";
     $("c-clues-wrap").classList.add("hidden");
     $("c-hint-box").classList.add("hidden");
     $("c-feedback").classList.add("hidden");
     $("btn-hint").classList.add("hidden");
     $("btn-flip").classList.add("hidden");
+    $("deck-progress-wrap")?.classList.add("hidden");
     updateBookmarkIcon(null);
     return;
   }
@@ -516,8 +743,9 @@ function renderCard(rotateScene = true) {
 
   const q = state.deck[state.deckIdx];
   $("card-counter").textContent = state.mode === "daily"
-    ? `Daily Card · ${dateKey(0)}`
-    : `Card ${state.deckIdx + 1} of ${state.deck.length}`;
+    ? str.dailyCardHeader(dateKey(0))
+    : str.cardOf(state.deckIdx + 1, state.deck.length);
+
   const pbar = $("deck-progress-bar");
   const pwrap = $("deck-progress-wrap");
   if (pbar && pwrap) {
@@ -525,10 +753,11 @@ function renderCard(rotateScene = true) {
     pbar.style.width = `${Math.max(2, ((state.deckIdx + 1) / state.deck.length) * 100)}%`;
   }
   updateDailyUI();
-  $("c-category").textContent = (CAT_MAP[q.cat] || CATEGORIES[0]).label;
-  $("c-type").textContent = TYPE_LABELS[q.type] || "Card";
+
+  $("c-category").textContent = str.cats[q.cat] || q.cat;
+  $("c-type").textContent = str.types[q.type] || q.type;
   const diffEl = $("c-diff");
-  diffEl.textContent = DIFF_LABELS[q.diff];
+  diffEl.textContent = diffLabel(q.diff);
   diffEl.setAttribute("style", diffStyle(q.diff));
   updateBookmarkIcon(q.id);
 
@@ -557,11 +786,11 @@ function renderCard(rotateScene = true) {
     ans.innerHTML = `
       <button type="button" data-ans-idx="0" class="tf-btn tf-btn-true rounded-2xl py-5 px-4 flex flex-col items-center justify-center gap-1.5 cursor-pointer">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--success);"><polyline points="20 6 9 17 4 12"/></svg>
-        <span class="font-serif-display text-xl font-bold">True</span>
+        <span class="font-serif-display text-xl font-bold">${escapeHtml(q.options[0] || str.trueLabel)}</span>
       </button>
       <button type="button" data-ans-idx="1" class="tf-btn tf-btn-false rounded-2xl py-5 px-4 flex flex-col items-center justify-center gap-1.5 cursor-pointer">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--error);"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        <span class="font-serif-display text-xl font-bold">False</span>
+        <span class="font-serif-display text-xl font-bold">${escapeHtml(q.options[1] || str.falseLabel)}</span>
       </button>
     `;
   } else {
@@ -583,9 +812,10 @@ function renderCard(rotateScene = true) {
 }
 
 function renderClues(q) {
+  const str = t();
   $("c-clues-list").innerHTML = q.clues.slice(0, state.cluesShown).map((cl, i) => `
     <li class="px-3.5 py-2.5 rounded-xl subtle-surface flex items-start gap-2.5 text-left">
-      <span class="text-xs font-bold px-1.5 py-0.5 rounded pill-muted shrink-0">Clue ${i + 1}</span>
+      <span class="text-xs font-bold px-1.5 py-0.5 rounded pill-muted shrink-0">${str.cluePrefix} ${i + 1}</span>
       <span>${escapeHtml(cl)}</span>
     </li>
   `).join("");
@@ -594,6 +824,7 @@ function renderClues(q) {
 
 function handleAnswer(chosenIdx, customHeading = null) {
   if (state.answered || !state.deck.length) return;
+  const str = t();
   state.answered = true;
   clearTimer();
 
@@ -611,7 +842,7 @@ function handleAnswer(chosenIdx, customHeading = null) {
         state.daily.lastDate = today;
         saveDaily();
         if (isCorrect) launchConfetti();
-        showToast(`Daily Card complete! ${state.daily.streak}-day streak`);
+        showToast(str.dailyComplete(state.daily.streak));
       }
     }
     state.attemptCount += 1;
@@ -662,13 +893,13 @@ function handleAnswer(chosenIdx, customHeading = null) {
   $("c-feedback-title").style.color = accent;
   $("c-feedback-title").textContent = customHeading || (
     isFlipped
-      ? `Answer: ${q.options[q.answer]}`
+      ? str.answerPrefix(q.options[q.answer])
       : isCorrect
-        ? `Correct! +${pts} pts${state.streak >= 3 ? ` · ${state.streak} in a row` : ""}`
-        : `It's ${q.options[q.answer]}!`
+        ? str.correctMsg(pts, state.streak)
+        : str.wrongMsg(q.options[q.answer])
   );
   $("c-scripture").textContent = q.scripture;
-  $("c-explanation").textContent = q.explanation || `Answer: ${q.options[q.answer]}`;
+  $("c-explanation").textContent = q.explanation || str.answerPrefix(q.options[q.answer]);
 }
 
 function nextCard() {
@@ -687,7 +918,7 @@ function nextCard() {
     state.deck = buildShuffledDeck();
     state.deckIdx = 0;
     triggerShuffleAnimation();
-    showToast("Deck reshuffled!");
+    showToast(t().deckReshuffled);
     renderCard(true);
   } else {
     state.deckIdx += 1;
@@ -711,8 +942,9 @@ function drawRandomCard() {
   renderCard(true);
 }
 
-// ==================== SUMMARY ====================
+// ==================== HOME / SUMMARY ====================
 function showSummary() {
+  const str = t();
   clearTimer();
   switchRandomScene(false);
   if (state.correctCount >= 3) {
@@ -720,8 +952,8 @@ function showSummary() {
     launchConfetti();
   }
   const acc = state.attemptCount > 0 ? Math.round((state.correctCount / state.attemptCount) * 100) : 0;
-  $("sum-headline").textContent = acc >= 80 && state.attemptCount >= 3 ? "Amazing Knowledge!" : state.correctCount > 0 ? "Great Session!" : "Ready to Play!";
-  $("sum-subtitle").textContent = `${state.history.length} card${state.history.length === 1 ? "" : "s"} viewed this session.`;
+  $("sum-headline").textContent = acc >= 80 && state.attemptCount >= 3 ? str.summaryHeadlineHigh : state.correctCount > 0 ? str.summaryHeadlineMid : str.summaryHeadlineStart;
+  $("sum-subtitle").textContent = str.summarySubtitle(state.history.length);
   $("sum-score").textContent = String(state.score);
   $("sum-correct").textContent = `${state.correctCount}/${state.attemptCount}`;
   $("sum-best").textContent = String(state.bestStreak);
@@ -730,15 +962,15 @@ function showSummary() {
   const wrap = $("sum-review-wrap");
   if (state.history.length) {
     wrap.classList.remove("hidden");
-    $("sum-review-count").textContent = `${state.history.length} cards`;
+    $("sum-review-count").textContent = str.cardOf(state.history.length, state.history.length).split(" ").slice(-2).join(" ");
     $("sum-review-list").innerHTML = state.history.slice().reverse().map(h => `
       <div class="card-surface rounded-2xl p-4 space-y-1.5">
         <div class="flex items-center justify-between gap-2 text-xs">
           <span class="font-semibold" style="color: var(--primary);">${escapeHtml(h.q.scripture)}</span>
-          <span class="px-2 py-0.5 rounded-full font-semibold" style="${h.skipped ? "background: color-mix(in srgb, var(--foreground) 8%, transparent); color: var(--muted-foreground);" : h.isCorrect ? "background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success);" : "background: color-mix(in srgb, var(--error) 16%, transparent); color: var(--error);"}">${h.skipped ? "Flipped" : h.isCorrect ? "Right" : "Missed"}</span>
+          <span class="px-2 py-0.5 rounded-full font-semibold" style="${h.skipped ? "background: color-mix(in srgb, var(--foreground) 8%, transparent); color: var(--muted-foreground);" : h.isCorrect ? "background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success);" : "background: color-mix(in srgb, var(--error) 16%, transparent); color: var(--error);"}">${h.skipped ? str.badgeFlipped : h.isCorrect ? str.badgeRight : str.badgeMissed}</span>
         </div>
         <div class="text-sm font-medium text-[var(--foreground)] leading-snug">${escapeHtml(h.q.prompt)}</div>
-        <div class="text-xs font-semibold" style="color: var(--success);">Answer: ${escapeHtml(h.q.options[h.q.answer])}</div>
+        <div class="text-xs font-semibold" style="color: var(--success);">${escapeHtml(str.answerPrefix(h.q.options[h.q.answer]))}</div>
       </div>
     `).join("");
   } else {
@@ -749,16 +981,17 @@ function showSummary() {
 
 // ==================== FILTERS & CUSTOM CARDS ====================
 function renderTopicChips() {
+  const str = t();
   const wrap = $("filter-topics");
   wrap.innerHTML = CATEGORIES.map(c => `
-    <button type="button" data-topic="${c.id}" class="chip ${state.selectedTopics.has(c.id) ? "active" : ""} px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer">${c.label}</button>
+    <button type="button" data-topic="${c.id}" class="chip ${state.selectedTopics.has(c.id) ? "active" : ""} px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer">${escapeHtml(str.cats[c.id])}</button>
   `).join("");
   wrap.querySelectorAll("button[data-topic]").forEach(btn => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.topic;
       if (state.selectedTopics.has(id)) {
         if (state.selectedTopics.size > 1) state.selectedTopics.delete(id);
-        else showToast("Keep at least 1 topic selected", "var(--warning)");
+        else showToast(t().keepOneTopic, "var(--warning)");
       } else state.selectedTopics.add(id);
       renderTopicChips();
       rebuildDeck(false);
@@ -767,18 +1000,19 @@ function renderTopicChips() {
 }
 
 function renderCustomList() {
+  const str = t();
   const list = $("custom-list");
-  $("custom-list-title").textContent = `Saved custom cards (${state.customQuestions.length})`;
+  $("custom-list-title").textContent = str.customSaved(state.customQuestions.length);
   if (!state.customQuestions.length) {
-    list.innerHTML = `<div class="text-xs text-[var(--muted-foreground)] py-4 text-center">No custom cards yet. Add one above to shuffle it into your deck!</div>`;
+    list.innerHTML = `<div class="text-xs text-[var(--muted-foreground)] py-4 text-center">${escapeHtml(str.customEmpty)}</div>`;
     return;
   }
   list.innerHTML = state.customQuestions.map((q, i) => `
     <div class="rounded-xl p-3 subtle-surface flex items-start justify-between gap-3">
       <div class="min-w-0 space-y-0.5">
-        <div class="text-xs text-[var(--muted-foreground)]">${TYPE_LABELS[q.type]} · ${(CAT_MAP[q.cat] || CATEGORIES[0]).label} · ${escapeHtml(q.scripture)}</div>
+        <div class="text-xs text-[var(--muted-foreground)]">${escapeHtml(str.types[q.type] || q.type)} · ${escapeHtml(str.cats[q.cat] || q.cat)} · ${escapeHtml(q.scripture)}</div>
         <div class="text-sm font-medium text-[var(--foreground)]">${escapeHtml(q.prompt)}</div>
-        <div class="text-xs" style="color: var(--success);">Answer: ${escapeHtml(q.options[q.answer])}</div>
+        <div class="text-xs" style="color: var(--success);">${escapeHtml(str.answerPrefix(q.options[q.answer]))}</div>
       </div>
       <button type="button" data-del-custom="${i}" class="btn-ghost p-1.5 rounded-lg shrink-0 cursor-pointer" title="Delete card">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
@@ -803,6 +1037,15 @@ function renderCustomList() {
 function wireEvents() {
   $("btn-home").addEventListener("click", () => showView("play"));
 
+  // Language Picker Modal
+  $("btn-lang").addEventListener("click", () => {
+    haptic("light");
+    renderLanguageModal();
+    $("modal-lang").classList.remove("hidden");
+  });
+  $("lang-close").addEventListener("click", () => $("modal-lang").classList.add("hidden"));
+  $("modal-lang").addEventListener("click", e => { if (e.target === $("modal-lang")) $("modal-lang").classList.add("hidden"); });
+
   $("btn-next-scene").addEventListener("click", () => {
     switchRandomScene(true);
     sfx.click();
@@ -812,7 +1055,7 @@ function wireEvents() {
     state.autoScene = !state.autoScene;
     saveAutoScene();
     updateAutoSceneUI();
-    showToast(state.autoScene ? "Auto nature pictures ON" : "Nature picture locked");
+    showToast(state.autoScene ? t().autoOn : t().autoOff);
   });
 
   $("btn-sound").addEventListener("click", () => {
@@ -828,7 +1071,7 @@ function wireEvents() {
     haptic("light");
     if (state.savedIds.has(q.id)) {
       state.savedIds.delete(q.id);
-      showToast("Removed from Saved");
+      showToast(t().savedRemoved);
       if (state.mode === "saved") {
         saveBookmarks();
         rebuildDeck(false);
@@ -836,7 +1079,7 @@ function wireEvents() {
       }
     } else {
       state.savedIds.add(q.id);
-      showToast("Saved to bookmarks!");
+      showToast(t().savedAdded);
     }
     saveBookmarks();
     updateBookmarkIcon(q.id);
@@ -898,14 +1141,14 @@ function wireEvents() {
   $("btn-reset-stats").addEventListener("click", () => {
     state.score = 0; state.streak = 0; state.correctCount = 0; state.attemptCount = 0; state.history = [];
     updateStatsUI();
-    showToast("Session score reset");
+    showToast(t().scoreReset);
   });
 
   $("btn-shuffle-deck").addEventListener("click", () => {
     getAudioCtx();
     rebuildDeck(true);
     switchRandomScene(false);
-    showToast("Deck shuffled!");
+    showToast(t().deckReshuffled);
   });
   $("btn-next-card").addEventListener("click", nextCard);
   $("btn-prev-card").addEventListener("click", prevCard);
@@ -919,7 +1162,8 @@ function wireEvents() {
   $("btn-hint").addEventListener("click", () => {
     const q = state.deck[state.deckIdx];
     if (!q) return;
-    $("c-hint-box").textContent = q.hint ? `Look in the Book of ${q.hint}` : `Topic: ${(CAT_MAP[q.cat] || CATEGORIES[0]).label}`;
+    const str = t();
+    $("c-hint-box").textContent = q.hint ? str.hintBook(q.hint) : str.hintTopic(str.cats[q.cat] || q.cat);
     $("c-hint-box").classList.remove("hidden");
   });
   $("btn-flip").addEventListener("click", () => {
@@ -928,10 +1172,11 @@ function wireEvents() {
   $("btn-card-copy").addEventListener("click", () => {
     const q = state.deck[state.deckIdx];
     if (!q) return;
+    const str = t();
     const lines = [q.prompt];
-    if (q.clues) q.clues.forEach((c, i) => lines.push(`Clue ${i + 1}: ${c}`));
-    lines.push(`Answer: ${q.options[q.answer]} (${q.scripture})`);
-    navigator.clipboard?.writeText(lines.join("\n")).then(() => showToast("Card copied!")).catch(() => showToast("Could not copy", "var(--warning)"));
+    if (q.clues) q.clues.forEach((c, i) => lines.push(`${str.cluePrefix} ${i + 1}: ${c}`));
+    lines.push(`${str.answerPrefix(q.options[q.answer])} (${q.scripture})`);
+    navigator.clipboard?.writeText(lines.join("\n")).then(() => showToast(str.copied)).catch(() => showToast(str.copyFailed, "var(--warning)"));
   });
 
   $("btn-finish-session").addEventListener("click", showSummary);
@@ -972,17 +1217,18 @@ function wireEvents() {
   });
   $("custom-form").addEventListener("submit", e => {
     e.preventDefault();
+    const str = t();
     const type = $("cf-type").value;
     const prompt = $("cf-prompt").value.trim();
     const scripture = $("cf-scripture").value.trim();
     if (!prompt || !scripture) return;
     let options, answer = 0;
     if (type === "tf") {
-      options = ["True", "False"];
+      options = [str.trueLabel, str.falseLabel];
       answer = Number(document.querySelector('input[name="cf-tf-ans"]:checked').value);
     } else {
       const vals = [0, 1, 2, 3].map(i => $(`cf-opt-${i}`).value.trim()).filter(Boolean);
-      if (vals.length < 2) { showToast("Enter at least 2 options", "var(--warning)"); return; }
+      if (vals.length < 2) { showToast(str.customNeedOptions, "var(--warning)"); return; }
       const correctText = vals[0];
       options = shuffle(vals);
       answer = options.indexOf(correctText);
@@ -1005,11 +1251,11 @@ function wireEvents() {
     $("cf-mcq-wrap").classList.add("hidden");
     renderCustomList();
     rebuildDeck(false);
-    showToast("Custom card added!");
+    showToast(str.customAdded);
   });
 
   $("btn-export-custom").addEventListener("click", () => {
-    if (!state.customQuestions.length) { showToast("No custom cards to export", "var(--warning)"); return; }
+    if (!state.customQuestions.length) { showToast(t().customEmpty, "var(--warning)"); return; }
     const blob = new Blob([JSON.stringify(state.customQuestions, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1029,16 +1275,16 @@ function wireEvents() {
         state.customQuestions = [...valid.map((q, i) => ({
           ...q,
           id: q.id || `imp_${Date.now()}_${i}`,
-          cat: CAT_MAP[q.cat] ? q.cat : "old_testament",
+          cat: CATEGORIES.some(c => c.id === q.cat) ? q.cat : "old_testament",
           diff: DIFF_POINTS[q.diff] ? q.diff : "medium",
           type: q.type === "tf" ? "tf" : "mcq"
         })), ...state.customQuestions];
         saveCustom();
         renderCustomList();
         rebuildDeck(false);
-        showToast(`Imported ${valid.length} card(s)!`);
+        showToast(`+${valid.length}`);
       } catch {
-        showToast("Could not import JSON", "var(--error)");
+        showToast(t().copyFailed, "var(--error)");
       }
       e.target.value = "";
     };
@@ -1079,7 +1325,7 @@ updateCustomBadge();
 updateSavedBadge();
 updateDailyUI();
 updateStatsUI();
-renderTopicChips();
+applyLanguageUI();
 wireEvents();
 rebuildDeck(false);
 initNativeChrome();
