@@ -5,12 +5,15 @@ import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { BUILTIN_QUESTIONS, CATEGORIES } from "./questions.js";
 
-// ==================== LOCAL BUNDLED NATURE & CLOUD SCENES ====================
+// ==================== LOCAL BUNDLED NATURE & CLOUD SCENES (8) ====================
 const NATURE_SCENES = [
   { name: "Sunrise Clouds",  src: "./images/sunrise-clouds.webp" },
+  { name: "Golden Dusk",     src: "./images/golden-dusk.webp" },
   { name: "Alpine Meadow",   src: "./images/alpine-meadow.webp" },
+  { name: "Misty Peaks",     src: "./images/misty-peaks.webp" },
   { name: "Mirror Lake",     src: "./images/mirror-lake.webp" },
   { name: "Coastal Horizon", src: "./images/coastal-horizon.webp" },
+  { name: "Morning Shore",   src: "./images/morning-shore.webp" },
   { name: "Rainbow Valley",  src: "./images/rainbow-valley.webp" }
 ];
 
@@ -23,13 +26,15 @@ const TYPE_LABELS = { tf: "True / False", mcq: "Multiple Choice", whoami: "Who A
 const STORAGE_CUSTOM = "bible_game_custom_questions_v1";
 const STORAGE_SAVED = "bible_game_saved_ids_v1";
 const STORAGE_BEST = "bible_game_solo_best_streak_v1";
+const STORAGE_DAILY = "bible_game_daily_state_v1";
 const STORAGE_SOUND = "bible_game_sound_enabled_v1";
 const STORAGE_HAPTICS = "bible_game_haptics_enabled_v1";
 const STORAGE_AUTO_SCENE = "bible_game_auto_scene_v1";
 
 // ==================== STATE ====================
 const state = {
-  mode: "shuffle", // 'shuffle' | 'tf' | 'mix' | 'saved'
+  mode: "shuffle", // 'shuffle' | 'tf' | 'mix' | 'daily' | 'saved'
+  daily: { lastDate: "", streak: 0 },
   selectedTopics: new Set(CATEGORIES.map(c => c.id)),
   diff: "all",
   styleOverride: "all",
@@ -111,6 +116,10 @@ function loadStorage() {
     if (h !== null) state.hapticsEnabled = h === "true";
   } catch {}
   try {
+    const d = localStorage.getItem(STORAGE_DAILY);
+    if (d) state.daily = JSON.parse(d) || { lastDate: "", streak: 0 };
+  } catch {}
+  try {
     const a = localStorage.getItem(STORAGE_AUTO_SCENE);
     if (a !== null) state.autoScene = a === "true";
   } catch {}
@@ -127,6 +136,10 @@ function saveBookmarks() {
 function saveBest() {
   try { localStorage.setItem(STORAGE_BEST, String(state.bestStreak)); } catch {}
 }
+function saveDaily() {
+  try { localStorage.setItem(STORAGE_DAILY, JSON.stringify(state.daily)); } catch {}
+  updateDailyUI();
+}
 function saveSound() {
   try { localStorage.setItem(STORAGE_SOUND, String(state.soundEnabled)); } catch {}
 }
@@ -135,6 +148,42 @@ function saveHaptics() {
 }
 function saveAutoScene() {
   try { localStorage.setItem(STORAGE_AUTO_SCENE, String(state.autoScene)); } catch {}
+}
+
+function dateKey(offsetDays = 0) {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + offsetDays);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const d = String(dt.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getDailyCard() {
+  const key = dateKey(0);
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = ((hash << 5) - hash) + key.charCodeAt(i);
+    hash |= 0;
+  }
+  const idx = Math.abs(hash) % BUILTIN_QUESTIONS.length;
+  return BUILTIN_QUESTIONS[idx];
+}
+
+function updateDailyUI() {
+  const doneToday = state.daily.lastDate === dateKey(0);
+  const dot = $("daily-done-dot");
+  if (dot) dot.classList.toggle("hidden", !doneToday);
+  const badge = $("daily-streak-badge");
+  if (badge) {
+    const show = state.mode === "daily" || state.daily.streak > 0;
+    badge.classList.toggle("hidden", !show);
+    badge.textContent = doneToday
+      ? `Daily: ${state.daily.streak}d ✓`
+      : state.daily.streak > 0
+        ? `Daily: ${state.daily.streak}d`
+        : "Today's Card";
+  }
 }
 
 // ==================== WEB AUDIO SFX ====================
@@ -334,6 +383,9 @@ function allCards() {
 
 function buildPool() {
   const all = allCards();
+  if (state.mode === "daily") {
+    return [getDailyCard()];
+  }
   if (state.mode === "saved") {
     return all.filter(q => state.savedIds.has(q.id));
   }
@@ -463,7 +515,16 @@ function renderCard(rotateScene = true) {
   if (rotateScene) switchRandomScene(false);
 
   const q = state.deck[state.deckIdx];
-  $("card-counter").textContent = `Card ${state.deckIdx + 1} of ${state.deck.length}`;
+  $("card-counter").textContent = state.mode === "daily"
+    ? `Daily Card · ${dateKey(0)}`
+    : `Card ${state.deckIdx + 1} of ${state.deck.length}`;
+  const pbar = $("deck-progress-bar");
+  const pwrap = $("deck-progress-wrap");
+  if (pbar && pwrap) {
+    pwrap.classList.toggle("hidden", state.mode === "daily");
+    pbar.style.width = `${Math.max(2, ((state.deckIdx + 1) / state.deck.length) * 100)}%`;
+  }
+  updateDailyUI();
   $("c-category").textContent = (CAT_MAP[q.cat] || CATEGORIES[0]).label;
   $("c-type").textContent = TYPE_LABELS[q.type] || "Card";
   const diffEl = $("c-diff");
@@ -542,6 +603,17 @@ function handleAnswer(chosenIdx, customHeading = null) {
   const pts = DIFF_POINTS[q.diff] || 10;
 
   if (!isFlipped) {
+    if (state.mode === "daily") {
+      const today = dateKey(0);
+      const yesterday = dateKey(-1);
+      if (state.daily.lastDate !== today) {
+        state.daily.streak = state.daily.lastDate === yesterday ? state.daily.streak + 1 : 1;
+        state.daily.lastDate = today;
+        saveDaily();
+        if (isCorrect) launchConfetti();
+        showToast(`Daily Card complete! ${state.daily.streak}-day streak`);
+      }
+    }
     state.attemptCount += 1;
     if (isCorrect) {
       state.score += pts;
@@ -602,6 +674,15 @@ function handleAnswer(chosenIdx, customHeading = null) {
 function nextCard() {
   if (!state.deck.length) return;
   haptic("light");
+  if (state.mode === "daily") {
+    state.mode = "shuffle";
+    state.styleOverride = "all";
+    document.querySelectorAll("button[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === "shuffle"));
+    $("filter-style").querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.value === "all"));
+    rebuildDeck(true);
+    switchRandomScene(true);
+    return;
+  }
   if (state.deckIdx + 1 >= state.deck.length) {
     state.deck = buildShuffledDeck();
     state.deckIdx = 0;
@@ -996,6 +1077,7 @@ updateAutoSceneUI();
 updateSoundIcon();
 updateCustomBadge();
 updateSavedBadge();
+updateDailyUI();
 updateStatsUI();
 renderTopicChips();
 wireEvents();

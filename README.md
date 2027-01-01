@@ -3,8 +3,9 @@
 A calm, offline-ready solo Bible shuffle card & True/False trivia app wrapped with **Capacitor** for the **Apple App Store**.
 
 ## Features
-- **202 Bible cards** (`90` True/False, `93` Multiple Choice, `19` Who Am I?) across 6 topics
-- **5 embedded HD cloud & nature backdrops** that auto-rotate with smooth crossfades
+- **302 Bible cards** (`140` True/False, `131` Multiple Choice, `31` Who Am I?) across 6 topics
+- **8 HD cloud & nature backdrops** (*Sunrise Clouds, Golden Dusk, Alpine Meadow, Misty Peaks, Mirror Lake, Coastal Horizon, Morning Shore, Rainbow Valley*) that auto-rotate with smooth crossfades
+- **Daily Card & streak tracking** plus subtle deck progress bar
 - **Tactile stacked shuffle deck** with swipe gestures, flip/hint controls, and optional 15s timer
 - **Saved / Bookmarked cards** tab + **My Custom Cards** creator (with JSON import/export)
 - **Native iOS polish**: `@capacitor/haptics`, `@capacitor/status-bar`, `@capacitor/splash-screen`, safe-area insets for Dynamic Island / Home Indicator, and automatic Light & Dark mode

@@ -18,7 +18,7 @@ Copy and paste these fields directly into **App Store Connect** when creating yo
 - **4+** (No violence, ads, web browsing, or user-generated sharing)
 
 ## Promotional Text *(max 170 chars — editable anytime without a new build)*
-`Unwind under peaceful skies and test your Bible knowledge solo with 202 shuffle cards, 90 True or False questions, streaks, and rotating nature scenes—completely offline.`
+`Unwind under peaceful skies and test your Bible knowledge solo with 302 shuffle cards, 140 True or False questions, Daily Cards, and 8 rotating nature scenes—100% offline.`
 
 ## Keywords *(max 100 chars — comma separated, no spaces after commas)*
 `bible,trivia,quiz,true,false,flashcards,scripture,christian,devotional,verse,study,faith,cards,game`
@@ -28,13 +28,14 @@ Copy and paste these fields directly into **App Store Connect** when creating yo
 ```
 Slow down, breathe in peaceful skies, and explore Scripture one card at a time.
 
-Bible game! is a calm, solo Bible shuffle card and True or False trivia app framed by serene clouds and rotating nature photography—including Sunrise Clouds, Alpine Meadow, Mirror Lake, Coastal Horizon, and Rainbow Valley.
+Bible game! is a calm, solo Bible shuffle card and True or False trivia app framed by serene clouds and 8 rotating nature scenes—including Sunrise Clouds, Golden Dusk, Alpine Meadow, Misty Peaks, Mirror Lake, Coastal Horizon, Morning Shore, and Rainbow Valley.
 
 Play completely offline, with no accounts, no ads, and no clutter.
 
 FEATURES
-• Tactile Shuffle Cards: Flip through a layered, animated deck with gentle haptics and swipe gestures.
-• 90 True / False Cards: Big, clear True or False buttons with instant feedback and Scripture explanations (202 total cards included!).
+• Tactile Shuffle Cards: Flip through a layered, animated deck with gentle haptics, progress bar, and swipe gestures.
+• 140 True / False Cards: Big, clear True or False buttons with instant feedback and Scripture explanations (302 total cards included!).
+• Daily Card Challenge: Return each day for a fresh featured card and build your daily streak.
 • Multiple Styles & Topics: Play Old Testament, Gospels & Jesus, Acts & Epistles, People & Prophets, Parables & Teachings, and Psalms & Proverbs.
 • Save Your Favorites: Bookmark any card or verse to revisit in your Saved tab anytime.
 • Track Your Solo Progress: Watch your score, streak, all-time best streak, and accuracy climb.
